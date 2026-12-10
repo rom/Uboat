@@ -1,0 +1,51 @@
+{
+  "id": "uboat",
+  "title": "Undervattensbåt",
+  "tagline": "Hunt the convoys, dodge the hunters",
+  "description": "Command a U-boat across 24 levels in six operations: raise the periscope, lead your torpedoes onto merchant ships, rescue divers, and run silent and deep when escorts, aircraft and depth charges come for you.",
+  "genre": "Action",
+  "color": "#2fa4c8",
+  "cover": "uboat.jpg",
+  "players": "1",
+  "tags": ["submarine", "24 levels", "6 difficulties"],
+  "command": "uboat",
+  "args": ["-listen", "{address}", "-port", "{port}", "-data-dir", "{data}", "-trust-proxy-headers=true"],
+  "healthPath": "/healthz",
+  "highScores": {
+    "paths": ["/api/scores?difficulty=all"],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    { "keys": "← → / A D", "action": "Speed and heading" },
+    { "keys": "↑ ↓ / W S", "action": "Rise and dive" },
+    { "keys": "Space", "action": "Fire torpedo" },
+    { "keys": "Q", "action": "Periscope" },
+    { "keys": "F", "action": "Deck gun" },
+    { "keys": "R", "action": "Decoy" },
+    { "keys": "C", "action": "Silent running" },
+    { "keys": "P / Esc", "action": "Pause" }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "KeyQ",
+    "x": "KeyF",
+    "y": "KeyR",
+    "start": "Enter",
+    "select": "Escape"
+  },
+  "nativeGamepad": true,
+  "source": {
+    "repo": "https://github.com/rom/Uboat",
+    "build": "make build",
+    "install": ["bin/uboat:uboat"]
+  }
+}

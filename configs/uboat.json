@@ -1,0 +1,49 @@
+{
+  "listen": "0.0.0.0",
+  "port": 8090,
+  "dataDir": "/var/lib/uboat",
+  "logLevel": "info",
+  "logFormat": "text",
+  "trustProxyHeaders": false,
+  "trustedProxies": ["127.0.0.0/8", "::1/128"],
+  "frameAncestors": ["'self'"],
+  "tls": {
+    "cert": "",
+    "key": "",
+    "redirectPort": 0,
+    "acmeWebroot": "/var/lib/uboat/acme",
+    "hsts": false,
+    "minVersion": "1.2"
+  },
+  "sandbox": {
+    "enabled": true,
+    "user": "uboat",
+    "group": "uboat",
+    "strict": false,
+    "noNewPrivs": true,
+    "landlock": true,
+    "seccomp": true,
+    "dropCapabilities": true,
+    "extraReadPaths": []
+  },
+  "game": {
+    "title": "Undervattensbåt",
+    "defaultDifficulty": "normal",
+    "scoresPerTable": 10,
+    "maxNameLength": 14,
+    "allowLevelSelect": true,
+    "startLives": 0,
+    "touchControls": "auto",
+    "music": true,
+    "maxScorePerSecond": 2500
+  },
+  "limits": {
+    "requestsPerMinute": 600,
+    "scoresPerMinute": 6,
+    "maxBodyBytes": 16384,
+    "maxHeaderBytes": 16384,
+    "readTimeout": "15s",
+    "writeTimeout": "30s",
+    "idleTimeout": "2m"
+  }
+}

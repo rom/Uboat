@@ -75,7 +75,9 @@ function refreshTitle() {
   $('#arcade-hint').hidden = !framed;
   $('#version').textContent = cfg.version ? 'v' + cfg.version : '';
   const k = settings.keys;
-  $('#title-hint').textContent = `${keyLabel(k.left[0])}${keyLabel(k.right[0])}${keyLabel(k.up[0])}${keyLabel(k.down[0])} steer · ${keyLabel(k.fire[0])} torpedo · ${keyLabel(k.scope[0])} periscope · ${keyLabel(k.gun[0])} gun · ${keyLabel(k.pause[0])} pause`;
+  const touchOnly = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
+  if (touchOnly) $('#title-hint').textContent = 'Touch: left stick steers and dives · buttons fire, raise the periscope and use the gun';
+  else $('#title-hint').textContent = `${keyLabel(k.left[0])}${keyLabel(k.right[0])}${keyLabel(k.up[0])}${keyLabel(k.down[0])} steer · ${keyLabel(k.fire[0])} torpedo · ${keyLabel(k.scope[0])} periscope · ${keyLabel(k.gun[0])} gun · ${keyLabel(k.pause[0])} pause`;
 }
 
 function buildDifficulty() {

@@ -650,7 +650,7 @@ export class Renderer {
 
   drawSeabed(ctx, v) {
     const w = this.world;
-    const x0 = Math.max(0, Math.floor(v.x0 / 40) * 40 - 40), x1 = Math.min(w.W, v.x1 + 40);
+    const x0 = Math.floor(v.x0 / 40) * 40 - 40, x1 = v.x1 + 40;
     if (w.lv.seabed - 80 > v.y1) return;
     // far ridge
     ctx.fillStyle = rgba(shade(this.water[2], 0.05), 0.8);
@@ -745,8 +745,30 @@ export class Renderer {
     }
   }
 
+  // tinted returns the sprite darkened (for sinking hulls and wrecks). The
+  // tint is applied on a scratch canvas: source-atop on the main canvas
+  // would darken the sky and water behind the sprite's box too.
+  tinted(sp, darkness) {
+    if (darkness <= 0) return sp.canvas;
+    const c = this.tintCanvas || (this.tintCanvas = document.createElement('canvas'));
+    if (c.width < sp.canvas.width || c.height < sp.canvas.height) {
+      c.width = Math.max(c.width, sp.canvas.width);
+      c.height = Math.max(c.height, sp.canvas.height);
+    }
+    const t = c.getContext('2d');
+    t.globalCompositeOperation = 'copy';
+    t.drawImage(sp.canvas, 0, 0);
+    t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = `rgba(5,20,28,${darkness})`;
+    t.fillRect(0, 0, sp.canvas.width, sp.canvas.height);
+    t.globalCompositeOperation = 'source-over';
+    return c;
+  }
+
   blitShip(ctx, sh, darkness, wreck) {
     const sp = shipSprite(sh.cls, sh.c, this.view.k, this.atm.night && !wreck);
+    const img = this.tinted(sp, darkness);
+    const iw = sp.canvas.width, ih = sp.canvas.height;
     ctx.save();
     const w = this.world;
     const wave = sh.state === 'sail' ? waveY(sh.x, this.time, w.sea) * 0.7 : 0;
@@ -764,16 +786,11 @@ export class Renderer {
         ctx.beginPath();
         ctx.rect(half < 0 ? -sp.ox : 0, -sp.oy, sp.ox, sp.h);
         ctx.clip();
-        ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
+        ctx.drawImage(img, 0, 0, iw, ih, -sp.ox, -sp.oy, sp.w, sp.h);
         ctx.restore();
       }
     } else {
-      ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
-    }
-    if (darkness > 0) {
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = `rgba(5,20,28,${darkness})`;
-      ctx.fillRect(-sp.ox, -sp.oy, sp.w, sp.h);
+      ctx.drawImage(img, 0, 0, iw, ih, -sp.ox, -sp.oy, sp.w, sp.h);
     }
     ctx.restore();
   }
@@ -1263,8 +1280,8 @@ export class Renderer {
       ctx.fillText(v, lx + 120 * u, ty + i * fs * 1.5);
     });
     // fire solution
-    if (tg) {
-      const sol = w.solution(tg);
+    const sol = tg ? w.solution(tg) : null;
+    if (sol) {
       const assist = w.diff.assist;
       let txt, c2;
       if (sol.tooClose) { txt = 'TOO CLOSE - TORPEDO STILL CLIMBING'; c2 = p.danger; }
@@ -1416,7 +1433,7 @@ export class Renderer {
     }
 
     // depth gauge (left)
-    const gx = m, gy = m + 112 * u, gh = Math.min(H - gy - 120 * u, 380 * u), gw = 46 * u;
+    const gx = m, gy = m + 112 * u, gh = Math.min(H - m - 132 * u - gy, 380 * u), gw = 46 * u;
     if (gh > 100 * u && !scope) {
       this.panel(ctx, gx, gy, gw + 40 * u, gh + 30 * u);
       const maxD = Math.max(w.lv.seabed + 60, TEST_DEPTH + 40);

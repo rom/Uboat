@@ -358,7 +358,14 @@ export function drawSub(ctx, o) {
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.font = 'bold 3.2px sans-serif';
-  ctx.fillText(o.label || 'U-7', -5, -R - 3);
+  // keep the hull number readable when the boat is drawn mirrored
+  const mirrored = ctx.getTransform().a < 0;
+  ctx.save();
+  ctx.translate(0, -R - 3);
+  if (mirrored) ctx.scale(-1, 1);
+  ctx.textAlign = 'center';
+  ctx.fillText(o.label || 'U-7', mirrored ? -0.5 : 0.5, 0);
+  ctx.restore();
   // flak platform rail
   ctx.strokeStyle = shade(hull, -0.3);
   ctx.lineWidth = 0.4;

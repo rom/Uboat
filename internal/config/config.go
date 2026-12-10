@@ -388,7 +388,9 @@ func (c *Config) Validate() error {
 }
 
 // Addr is the main listen address.
-func (c *Config) Addr() string { return net.JoinHostPort(strings.Trim(c.Listen, "[]"), strconv.Itoa(c.Port)) }
+func (c *Config) Addr() string {
+	return net.JoinHostPort(strings.Trim(c.Listen, "[]"), strconv.Itoa(c.Port))
+}
 
 // RedirectAddr is the HTTP redirect listen address.
 func (c *Config) RedirectAddr() string {
