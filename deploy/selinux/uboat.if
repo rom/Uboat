@@ -1,0 +1,122 @@
+## <summary>Undervattensbåt (uboat) submarine arcade game server.</summary>
+
+########################################
+## <summary>
+##	Execute uboat in the uboat domain.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed to transition.</summary>
+## </param>
+#
+interface(`uboat_domtrans',`
+	gen_require(`
+		type uboat_t, uboat_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, uboat_exec_t, uboat_t)
+')
+
+########################################
+## <summary>
+##	Read the uboat configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`uboat_read_config',`
+	gen_require(`
+		type uboat_etc_t;
+	')
+
+	files_search_etc($1)
+	read_files_pattern($1, uboat_etc_t, uboat_etc_t)
+	list_dirs_pattern($1, uboat_etc_t, uboat_etc_t)
+')
+
+########################################
+## <summary>
+##	Install TLS certificates for uboat
+##	(e.g. a certbot deploy hook domain).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`uboat_manage_certs',`
+	gen_require(`
+		type uboat_etc_t, uboat_cert_t;
+	')
+
+	list_dirs_pattern($1, uboat_etc_t, uboat_etc_t)
+	manage_files_pattern($1, uboat_cert_t, uboat_cert_t)
+')
+
+########################################
+## <summary>
+##	Write ACME HTTP-01 challenge files into the uboat webroot.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`uboat_manage_acme',`
+	gen_require(`
+		type uboat_var_lib_t, uboat_acme_t;
+	')
+
+	files_search_var_lib($1)
+	search_dirs_pattern($1, uboat_var_lib_t, uboat_var_lib_t)
+	manage_dirs_pattern($1, uboat_acme_t, uboat_acme_t)
+	manage_files_pattern($1, uboat_acme_t, uboat_acme_t)
+')
+
+########################################
+## <summary>
+##	Manage the uboat service with systemctl.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`uboat_systemctl',`
+	gen_require(`
+		type uboat_t, uboat_unit_file_t;
+	')
+
+	systemd_exec_systemctl($1)
+	init_reload_services($1)
+	allow $1 uboat_unit_file_t:file read_file_perms;
+	allow $1 uboat_unit_file_t:service manage_service_perms;
+	ps_process_pattern($1, uboat_t)
+')
+
+########################################
+## <summary>
+##	All of the rules required to administrate
+##	an uboat environment.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+## <param name="role">
+##	<summary>Role allowed access.</summary>
+## </param>
+#
+interface(`uboat_admin',`
+	gen_require(`
+		type uboat_t, uboat_etc_t, uboat_cert_t;
+		type uboat_var_lib_t, uboat_acme_t;
+	')
+
+	allow $1 uboat_t:process { ptrace signal_perms };
+	ps_process_pattern($1, uboat_t)
+
+	files_search_etc($1)
+	admin_pattern($1, { uboat_etc_t uboat_cert_t })
+	files_search_var_lib($1)
+	admin_pattern($1, { uboat_var_lib_t uboat_acme_t })
+
+	uboat_systemctl($1)
+')

@@ -1,0 +1,14 @@
+{
+  "name": "Undervattensbåt",
+  "short_name": "U-båt",
+  "description": "Submarine arcade game: hunt convoys, survive the hunters.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#061520",
+  "theme_color": "#061520",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
