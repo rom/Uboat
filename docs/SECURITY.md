@@ -471,7 +471,7 @@ Behind nginx, Caddy, HAProxy or similar:
 ### Docker
 
 The `Dockerfile` builds a static binary and copies it into
-`gcr.io/distroless/static:nonroot`: no shell, no package manager, uid
+`gcr.io/distroless/static-debian12:nonroot`: no shell, no package manager, uid
 65532. Run it with every hardening option Docker offers:
 
 ```bash
@@ -505,7 +505,9 @@ starts it as:
 uboat -listen 127.0.0.1 -port {port} -data-dir {data} -trust-proxy-headers=true
 ```
 
-No extra deploy files are needed: the launcher's own systemd unit,
+The catalog entry and cover are in `deploy/arcade/` (see
+[USAGE.md](USAGE.md#arcade-launcher)). No extra hardening files are needed:
+the launcher's own systemd unit,
 SELinux domain (`arcade_game_t`) or AppArmor child profile (`arcade//game`)
 apply. It sandboxes every game separately with rlimits, no_new_privs,
 Landlock (read only its install directory, write only its data directory,
