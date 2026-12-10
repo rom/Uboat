@@ -1,0 +1,145 @@
+# SELinux policy module for Undervattensbåt (uboat), the submarine game server.
+#
+# Build:    deploy/selinux/build.sh            (needs selinux-policy-devel)
+# Install:  sudo deploy/selinux/build.sh --install [PORT ...]
+# Verify:   ps -eZ | grep uboat_t
+#
+# The domain uboat_t may:
+#   * bind TCP ports labelled uboat_port_t (8090 by default, added with
+#     semanage by build.sh) and http_port_t (80, 443, ...);
+#   * read its configuration (uboat_etc_t) and TLS files (uboat_cert_t);
+#   * manage its state (uboat_var_lib_t) and read the ACME webroot
+#     (uboat_acme_t, written by certbot, read-only for the game);
+#   * drop privileges when started as root (setuid/setgid/setpcap).
+# It may NOT connect anywhere (no name_connect at all), execute any other
+# file, ptrace, load modules or read anything else on the system.
+policy_module(uboat, 1.0.0)
+
+########################################
+# Declarations
+########################################
+
+type uboat_t;
+type uboat_exec_t;
+init_daemon_domain(uboat_t, uboat_exec_t)
+
+# /etc/uboat: config.json (read only)
+type uboat_etc_t;
+files_config_file(uboat_etc_t)
+
+# /etc/uboat/tls: certificate chain and private key (read only). A private
+# type so that no other confined service can read the key.
+type uboat_cert_t;
+files_type(uboat_cert_t)
+
+# /var/lib/uboat: scores.json, secret.key
+type uboat_var_lib_t;
+files_type(uboat_var_lib_t)
+
+# /var/lib/uboat/acme: HTTP-01 challenge files written by certbot (as root)
+# and served by the redirect listener. Read only for uboat_t.
+type uboat_acme_t;
+files_type(uboat_acme_t)
+
+# The game port(s). build.sh labels them:
+#   semanage port -a -t uboat_port_t -p tcp 8090
+type uboat_port_t;
+corenet_port(uboat_port_t)
+
+# the unit files
+type uboat_unit_file_t;
+systemd_unit_file(uboat_unit_file_t)
+
+########################################
+# Entering the domain
+########################################
+
+# The unit runs with NoNewPrivileges=yes; systemd sets no_new_privs before
+# exec, so the init_t -> uboat_t transition must be allowed explicitly
+# (recent policies do this in init_daemon_domain already; harmless twice).
+gen_require(`
+	type init_t;
+')
+allow init_t uboat_t:process2 { nnp_transition nosuid_transition };
+
+########################################
+# Process
+########################################
+
+# setrlimit: own rlimits. setcap/getcap: capability drop. No execmem,
+# no execstack, no ptrace, no setexec/setfscreate.
+allow uboat_t self:process { signal_perms setrlimit setcap getcap getsched };
+
+# Only used when the binary is started as root outside systemd:
+#   setuid/setgid  switch to user uboat (sandbox.user/group)
+#   setpcap        drop the bounding set (PR_CAPBSET_DROP)
+#   net_bind_service  bind 80/443 before dropping it
+# Under the shipped systemd unit the process has no capabilities at all.
+allow uboat_t self:capability { net_bind_service setpcap setuid setgid };
+# Go probes these on start-up; never grant them.
+dontaudit uboat_t self:capability { dac_override dac_read_search sys_admin sys_resource };
+
+########################################
+# Network: listen only, never connect
+########################################
+
+allow uboat_t self:tcp_socket create_stream_socket_perms;
+allow uboat_t self:unix_dgram_socket create_socket_perms;
+corenet_tcp_bind_generic_node(uboat_t)
+allow uboat_t uboat_port_t:tcp_socket name_bind;
+# 80 (tls.redirectPort) and 443
+corenet_tcp_bind_http_port(uboat_t)
+corenet_sendrecv_all_client_packets(uboat_t)
+# Deliberately absent: any name_connect permission. A compromised game server
+# cannot reach other hosts or local services (databases, metadata endpoints).
+
+########################################
+# Files
+########################################
+
+# own binary (re-reading /proc/self/exe is enough; no execute_no_trans)
+allow uboat_t uboat_exec_t:file { getattr map read open };
+
+read_files_pattern(uboat_t, uboat_etc_t, uboat_etc_t)
+list_dirs_pattern(uboat_t, uboat_etc_t, uboat_etc_t)
+
+read_files_pattern(uboat_t, uboat_cert_t, uboat_cert_t)
+read_lnk_files_pattern(uboat_t, uboat_cert_t, uboat_cert_t)
+list_dirs_pattern(uboat_t, uboat_cert_t, uboat_cert_t)
+
+manage_files_pattern(uboat_t, uboat_var_lib_t, uboat_var_lib_t)
+manage_dirs_pattern(uboat_t, uboat_var_lib_t, uboat_var_lib_t)
+files_var_lib_filetrans(uboat_t, uboat_var_lib_t, { dir file })
+files_search_var_lib(uboat_t)
+
+read_files_pattern(uboat_t, uboat_acme_t, uboat_acme_t)
+list_dirs_pattern(uboat_t, uboat_acme_t, uboat_acme_t)
+
+# basic runtime needs of a static Go binary
+kernel_read_system_state(uboat_t)
+kernel_read_kernel_sysctls(uboat_t)
+kernel_read_net_sysctls(uboat_t)
+dev_read_sysfs(uboat_t)
+dev_read_urand(uboat_t)
+dev_read_rand(uboat_t)
+dev_rw_null(uboat_t)
+files_read_etc_files(uboat_t)
+files_search_etc(uboat_t)
+miscfiles_read_localization(uboat_t)
+fs_getattr_all_fs(uboat_t)
+logging_send_syslog_msg(uboat_t)
+# user/group lookup for sandbox.user when started as root
+auth_read_passwd(uboat_t)
+
+# When tls.cert/tls.key point straight at /etc/letsencrypt/live (instead of
+# the copies in /etc/uboat/tls made by the deploy hook).
+optional_policy(`
+	miscfiles_read_generic_certs(uboat_t)
+')
+
+########################################
+# Guarantees
+########################################
+
+neverallow uboat_t { uboat_etc_t uboat_cert_t uboat_acme_t }:file { write append create unlink };
+neverallow uboat_t uboat_exec_t:file { write append execute_no_trans };

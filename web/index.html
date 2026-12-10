@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#061520">
+<meta name="description" content="Undervattensbåt - a submarine arcade game: hunt convoys, dodge depth charges, rescue divers.">
+<title>Undervattensbåt</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="game" aria-label="Game view"></canvas>
+
+<div id="ui">
+  <!-- title -->
+  <section class="screen" id="title" data-screen>
+    <div class="logo">
+      <div class="logo-sub">Convoy raider · 24 patrols</div>
+      <h1 class="chrome">UNDERVATTENSBÅT</h1>
+      <div class="logo-rule"></div>
+    </div>
+    <nav class="menu">
+      <button data-go="play" class="primary">Start patrol</button>
+      <button data-go="difficulty">Difficulty: <b id="diff-label">Normal</b></button>
+      <button data-go="levels" id="btn-levels">Choose level</button>
+      <button data-go="scores">Top 10</button>
+      <button data-go="settings">Settings</button>
+      <button data-go="help">How to play</button>
+      <button data-go="fullscreen" id="btn-fs">Full screen</button>
+    </nav>
+    <p class="hint" id="title-hint">Arrows / WASD · Space fires · Q periscope</p>
+    <p class="arcade-hint" id="arcade-hint" hidden>Hold <kbd>Esc</kbd> to return to the arcade</p>
+    <p class="version" id="version"></p>
+  </section>
+
+  <section class="screen panel" id="difficulty" data-screen>
+    <h2>Difficulty</h2>
+    <div class="cards" id="diff-cards"></div>
+    <nav class="row"><button data-go="back">Back</button></nav>
+  </section>
+
+  <section class="screen panel wide" id="levels" data-screen>
+    <h2>Choose level</h2>
+    <p class="sub" id="levels-sub"></p>
+    <div class="levels" id="level-grid"></div>
+    <nav class="row"><button data-go="back">Back</button></nav>
+  </section>
+
+  <section class="screen panel" id="brief" data-screen>
+    <div class="op" id="brief-op"></div>
+    <h2 id="brief-title"></h2>
+    <div class="tags" id="brief-tags"></div>
+    <p class="brief-text" id="brief-text"></p>
+    <dl class="facts" id="brief-facts"></dl>
+    <nav class="row"><button class="primary" data-go="launch">Dive! Dive!</button></nav>
+  </section>
+
+  <section class="screen panel" id="pause" data-screen>
+    <h2>Paused</h2>
+    <nav class="menu">
+      <button class="primary" data-go="resume">Resume</button>
+      <button data-go="settings">Settings</button>
+      <button data-go="help">How to play</button>
+      <button data-go="restart">Restart level</button>
+      <button data-go="quit">Abandon patrol</button>
+    </nav>
+  </section>
+
+  <section class="screen panel" id="done" data-screen>
+    <div class="op" id="done-op">Patrol complete</div>
+    <h2 id="done-title"></h2>
+    <table class="tally" id="done-table"></table>
+    <nav class="row"><button class="primary" data-go="next">Next patrol</button></nav>
+  </section>
+
+  <section class="screen panel" id="over" data-screen>
+    <h2 id="over-title">Boat lost</h2>
+    <p class="big-score" id="over-score"></p>
+    <p class="sub" id="over-stats"></p>
+    <div id="name-entry" hidden>
+      <p class="congrats" id="over-rank"></p>
+      <label class="name"><span>Your name</span><input id="name-input" maxlength="14" autocomplete="nickname" spellcheck="false"></label>
+      <div class="keys" id="name-keys"></div>
+    </div>
+    <nav class="row" id="over-nav"><button class="primary" data-go="submit" id="btn-submit">Save score</button><button data-go="title">Title</button></nav>
+  </section>
+
+  <section class="screen panel wide" id="scores" data-screen>
+    <h2>Top 10</h2>
+    <div class="tabs" id="score-tabs"></div>
+    <table class="scores"><thead><tr><th>#</th><th>Name</th><th>Score</th><th>Level</th><th>Tons</th><th>Date</th></tr></thead><tbody id="score-body"></tbody></table>
+    <nav class="row"><button data-go="back">Back</button></nav>
+  </section>
+
+  <section class="screen panel wide" id="settings" data-screen>
+    <h2>Settings</h2>
+    <div class="tabs" id="set-tabs">
+      <button data-tab="controls" class="on">Controls</button><button data-tab="display">Display</button><button data-tab="sound">Sound</button><button data-tab="touch">Touch &amp; pad</button>
+    </div>
+    <div class="tab" data-pane="controls">
+      <table class="binds" id="binds"></table>
+      <p class="sub">Select a key slot and press the new key. Delete clears it.</p>
+      <nav class="row"><button data-go="reset-keys">Default keys</button></nav>
+    </div>
+    <div class="tab" data-pane="display" hidden>
+      <label class="field"><span>Colour scheme</span><select id="set-palette"></select></label>
+      <label class="field"><span>U-boat colour</span><input type="color" id="set-subcolor"></label>
+      <label class="field"><span>HUD colour (empty = scheme)</span><span class="inline"><input type="color" id="set-hudcolor"><button data-go="hud-reset" class="small">Scheme</button></span></label>
+      <label class="field"><span>Graphics quality</span><select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra (4K)</option></select></label>
+      <label class="field"><span>HUD size</span><input type="range" id="set-hudscale" min="0.7" max="1.6" step="0.05"></label>
+      <label class="field"><span>Screen shake</span><input type="range" id="set-shake" min="0" max="1.5" step="0.1"></label>
+      <label class="field check"><input type="checkbox" id="set-crt"><span>CRT scanlines</span></label>
+      <label class="field check"><input type="checkbox" id="set-motion"><span>Reduce motion</span></label>
+      <label class="field check"><input type="checkbox" id="set-aim"><span>Torpedo track and target aids</span></label>
+    </div>
+    <div class="tab" data-pane="sound" hidden>
+      <label class="field"><span>Volume</span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
+      <label class="field check"><input type="checkbox" id="set-sfx"><span>Sound effects</span></label>
+      <label class="field check"><input type="checkbox" id="set-music"><span>Music</span></label>
+    </div>
+    <div class="tab" data-pane="touch" hidden>
+      <label class="field"><span>On-screen controls</span><select id="set-touch"><option value="auto">Automatic</option><option value="on">Always</option><option value="off">Never</option></select></label>
+      <label class="field check"><input type="checkbox" id="set-vibrate"><span>Vibrate on touch</span></label>
+      <p class="sub">Gamepad: stick/D-pad steer · A fire · B periscope · X deck gun · Y decoy · LB/RB silent · Start pause</p>
+      <p class="sub" id="pad-status"></p>
+    </div>
+    <nav class="row"><button data-go="back" class="primary">Done</button></nav>
+  </section>
+
+  <section class="screen panel wide" id="help" data-screen>
+    <h2>How to play</h2>
+    <div class="help">
+      <div>
+        <h3>The patrol</h3>
+        <p>Convoys cross the sea from one side to the other. Sink enough tonnage to meet the <b>quota</b> before they get away. Escorts, aircraft and hunter groups will try to stop you.</p>
+        <h3>Attacking</h3>
+        <p>Torpedoes run straight ahead and can be fired from up to <b>40 m</b>. After launch they climb to their <b>running depth</b>; a torpedo hits a ship only if it runs shallower than the ship's <b>draught</b>. Too close and a deep shot passes under before it has climbed.</p>
+        <p>Raise the <b>periscope</b> between 6 and 18 m to identify the target. The torpedo computer then sets the running depth just under its keel line — deep enough to pass <b>under shallow escorts</b> and hit the merchant behind them. Unidentified targets get a shallow 4 m setting. Motor launches are too shallow for torpedoes: use the deck gun.</p>
+      </div>
+      <div>
+        <h3>Staying alive</h3>
+        <p>Escorts listen with hydrophones and ping with sonar. Speed makes noise; <b>silent running</b> is quieter. The <b>thermal layer</b> hides you from sonar. Surfaced or with the periscope up, you can be seen. When found, escorts run over you and drop depth charges. Dive deep, change course, release a <b>decoy</b>.</p>
+        <p>The battery drains under water; surface to recharge — if it's safe. Below the red test depth the hull starts to give.</p>
+        <h3>Divers</h3>
+        <p>Pick up stranded divers (up to six) and surface to deliver them for a bonus.</p>
+      </div>
+    </div>
+    <nav class="row"><button data-go="back" class="primary">Back</button></nav>
+  </section>
+</div>
+
+<div id="touch" hidden>
+  <div class="stick"><div class="knob"></div></div>
+  <div class="buttons">
+    <button data-act="fire" class="b-fire">FIRE</button>
+    <button data-act="scope">SCOPE</button>
+    <button data-act="gun">GUN</button>
+    <button data-act="decoy">DECOY</button>
+    <button data-act="silent">SILENT</button>
+  </div>
+</div>
+<button id="pause-btn" aria-label="Pause" hidden>❚❚</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Undervattensbåt needs JavaScript.</noscript>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Triggered by uboat-certs-reload.path. "systemctl reload" sends SIGHUP
+# (ExecReload= of uboat.service); the server swaps the certificate for new
+# handshakes without dropping open connections. Does nothing when uboat is
+# not running.
+[Unit]
+Description=Reload the uboat TLS certificate
+Documentation=file:///usr/local/share/doc/uboat/SECURITY.md
+After=uboat.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl try-reload-or-restart --no-block uboat.service
+# This helper only talks to PID 1 over D-Bus.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

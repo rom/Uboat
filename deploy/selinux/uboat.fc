@@ -1,0 +1,12 @@
+/usr/local/bin/uboat			--	gen_context(system_u:object_r:uboat_exec_t,s0)
+
+/etc/uboat(/.*)?				gen_context(system_u:object_r:uboat_etc_t,s0)
+/etc/uboat/tls(/.*)?				gen_context(system_u:object_r:uboat_cert_t,s0)
+
+/var/lib/uboat(/.*)?				gen_context(system_u:object_r:uboat_var_lib_t,s0)
+/var/lib/uboat/acme(/.*)?			gen_context(system_u:object_r:uboat_acme_t,s0)
+
+/etc/systemd/system/uboat\.service	--	gen_context(system_u:object_r:uboat_unit_file_t,s0)
+/etc/systemd/system/uboat-certs-reload\..*	--	gen_context(system_u:object_r:uboat_unit_file_t,s0)
+/usr/lib/systemd/system/uboat\.service	--	gen_context(system_u:object_r:uboat_unit_file_t,s0)
+/usr/lib/systemd/system/uboat-certs-reload\..*	--	gen_context(system_u:object_r:uboat_unit_file_t,s0)
