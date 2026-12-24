@@ -1,12 +1,14 @@
 // Boot, screens, game flow and the main loop.
 
 import { World } from './world.js';
-import { LEVELS, DIFFICULTIES, difficulty, levelQuota, THEATRES } from './levels.js';
+import { LEVELS, DIFFICULTIES, difficulty, levelQuota, THEATRES, TIMES, WEATHERS } from './levels.js';
 import { Renderer, PALETTES } from './render.js';
 import { Input, setupTouch } from './input.js';
 import { Audio } from './audio.js';
 import { api } from './api.js';
 import { ACTIONS, DEFAULT_KEYS, loadSettings, saveSettings, keyLabel } from './settings.js';
+import { t as tr, locale, onLang, pickLang, setLang } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -56,6 +58,7 @@ function updateChrome() {
   const touchOn = settings.touch === 'on' || (settings.touch === 'auto' && cfg.touchControls !== 'off' && (cfg.touchControls === 'on' || matchMedia('(pointer: coarse)').matches));
   $('#touch').hidden = !(playing && touchOn);
   $('#pause-btn').hidden = !(playing && touchOn);
+  showFlags(!playing);
 }
 
 function toast(text) {
@@ -66,18 +69,34 @@ function toast(text) {
   toast.timer = setTimeout(() => t.classList.remove('on'), 2200);
 }
 
+const reason = (err) => (err instanceof TypeError ? tr('no contact with the server') : tr(err.message));
+
+/** After a language change: fills the open screen again and keeps the focus. */
+function refreshScreen() {
+  const at = focusables().indexOf(document.activeElement);
+  const id = $('.screen.active')?.id;
+  const fill = { difficulty: buildDifficulty, levels: buildLevels, scores: () => buildScores(), settings: buildSettings, brief: fillBrief, done: fillDone, over: fillOver }[id];
+  if (binding) { input.onKeyCapture = null; binding = null; }
+  refreshTitle();
+  if (fill) fill();
+  if (at >= 0) focusables()[at]?.focus({ preventScroll: true });
+}
+
 // --- title and menus -------------------------------------------------------------
 function refreshTitle() {
   const d = difficulty(diffId());
-  $('#diff-label').textContent = d.name;
+  $('#diff-label').textContent = tr(d.name);
   $('#btn-levels').hidden = !cfg.allowLevelSelect;
   $('#btn-fs').hidden = framed || !document.documentElement.requestFullscreen;
   $('#arcade-hint').hidden = !framed;
   $('#version').textContent = cfg.version ? 'v' + cfg.version : '';
   const k = settings.keys;
   const touchOnly = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
-  if (touchOnly) $('#title-hint').textContent = 'Touch: left stick steers and dives · buttons fire, raise the periscope and use the gun';
-  else $('#title-hint').textContent = `${keyLabel(k.left[0])}${keyLabel(k.right[0])}${keyLabel(k.up[0])}${keyLabel(k.down[0])} steer · ${keyLabel(k.fire[0])} torpedo · ${keyLabel(k.scope[0])} periscope · ${keyLabel(k.gun[0])} gun · ${keyLabel(k.pause[0])} pause`;
+  if (touchOnly) $('#title-hint').textContent = tr('Touch: left stick steers and dives · buttons fire, raise the periscope and use the gun');
+  else $('#title-hint').textContent = tr('{move} steer · {fire} torpedo · {scope} periscope · {gun} gun · {pause} pause', {
+    move: `${keyLabel(k.left[0])}${keyLabel(k.right[0])}${keyLabel(k.up[0])}${keyLabel(k.down[0])}`,
+    fire: keyLabel(k.fire[0]), scope: keyLabel(k.scope[0]), gun: keyLabel(k.gun[0]), pause: keyLabel(k.pause[0]),
+  });
 }
 
 function buildDifficulty() {
@@ -86,7 +105,7 @@ function buildDifficulty() {
   DIFFICULTIES.forEach((d, i) => {
     const b = document.createElement('button');
     b.className = d.id === diffId() ? 'sel' : '';
-    b.innerHTML = `<span>${d.name}</span><span class="pips">${'●'.repeat(i + 1)}${'○'.repeat(5 - i)}</span><small>${d.lives} boats · ${d.torpedoes} torpedoes · score ×${d.scoreMul}</small>`;
+    b.innerHTML = `<span>${tr(d.name)}</span><span class="pips">${'●'.repeat(i + 1)}${'○'.repeat(5 - i)}</span><small>${d.lives === 1 ? tr('1 boat') : tr('{n} boats', { n: d.lives })} · ${tr('{n} torpedoes', { n: d.torpedoes })} · ${tr('score ×{n}', { n: d.scoreMul.toLocaleString(locale()) })}</small>`;
     b.addEventListener('click', () => {
       settings.difficulty = d.id;
       saveSettings(settings);
@@ -102,12 +121,12 @@ function buildLevels() {
   const grid = $('#level-grid');
   grid.innerHTML = '';
   const reached = settings.reached[diffId()] || 1;
-  $('#levels-sub').textContent = `${difficulty(diffId()).name}: levels you have reached are open.`;
+  $('#levels-sub').textContent = tr('{difficulty}: levels you have reached are open.', { difficulty: tr(difficulty(diffId()).name) });
   LEVELS.forEach((lv, i) => {
     const b = document.createElement('button');
     const open = i + 1 <= reached;
     b.disabled = !open;
-    b.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')} · ${lv.op}</span><span>${open ? lv.name : 'Locked'}</span><small>${THEATRES[lv.theatre].name} · ${lv.time} · ${lv.weather}</small>`;
+    b.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')} · ${tr(lv.op)}</span><span>${open ? tr(lv.name) : tr('Locked')}</span><small>${tr(THEATRES[lv.theatre].name)} · ${tr(TIMES[lv.time])} · ${tr(WEATHERS[lv.weather])}</small>`;
     b.addEventListener('click', () => { audio.select(); newGame(i); });
     grid.appendChild(b);
   });
@@ -120,29 +139,29 @@ async function buildScores(d) {
   tabs.innerHTML = '';
   for (const x of DIFFICULTIES) {
     const b = document.createElement('button');
-    b.textContent = x.name;
+    b.textContent = tr(x.name);
     b.className = x.id === d ? 'on' : '';
     b.addEventListener('click', () => buildScores(x.id));
     tabs.appendChild(b);
   }
   const body = $('#score-body');
-  body.innerHTML = '<tr><td colspan="6">Loading…</td></tr>';
+  body.innerHTML = `<tr><td colspan="6">${tr('Loading…')}</td></tr>`;
   try {
     const r = await api.scores(d);
     body.innerHTML = '';
-    if (!r.entries.length) body.innerHTML = '<tr><td colspan="6">No scores yet. Be the first!</td></tr>';
+    if (!r.entries.length) body.innerHTML = `<tr><td colspan="6">${tr('No scores yet. Be the first!')}</td></tr>`;
     r.entries.forEach((e, i) => {
-      const tr = document.createElement('tr');
-      if (game && game.lastRank === i + 1 && game.diff.id === d) tr.className = 'me';
-      const cells = [i + 1, e.name, e.score.toLocaleString('en'), e.level, e.tonnage.toLocaleString('en'), new Date(e.date).toLocaleDateString()];
-      for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
-      body.appendChild(tr);
+      const row = document.createElement('tr');
+      if (game && game.lastRank === i + 1 && game.diff.id === d) row.className = 'me';
+      const cells = [i + 1, e.name, e.score.toLocaleString(locale()), e.level, e.tonnage.toLocaleString(locale()), new Date(e.date).toLocaleDateString(locale())];
+      for (const c of cells) { const td = document.createElement('td'); td.textContent = c; row.appendChild(td); }
+      body.appendChild(row);
     });
   } catch (err) {
     body.innerHTML = '';
-    const tr = document.createElement('tr'), td = document.createElement('td');
-    td.colSpan = 6; td.textContent = 'High scores unavailable: ' + err.message;
-    tr.appendChild(td); body.appendChild(tr);
+    const row = document.createElement('tr'), td = document.createElement('td');
+    td.colSpan = 6; td.textContent = tr('High scores unavailable: {error}', { error: reason(err) });
+    row.appendChild(td); body.appendChild(row);
   }
 }
 
@@ -152,23 +171,23 @@ function buildSettings() {
   const t = $('#binds');
   t.innerHTML = '';
   for (const a of ACTIONS) {
-    const tr = document.createElement('tr');
+    const row = document.createElement('tr');
     const td = document.createElement('td');
-    td.textContent = a.name;
-    tr.appendChild(td);
+    td.textContent = tr(a.name);
+    row.appendChild(td);
     for (let slot = 0; slot < 2; slot++) {
       const c = document.createElement('td');
       const b = document.createElement('button');
       b.textContent = keyLabel(settings.keys[a.id][slot]);
       b.addEventListener('click', () => startBind(a.id, slot, b));
       c.appendChild(b);
-      tr.appendChild(c);
+      row.appendChild(c);
     }
-    t.appendChild(tr);
+    t.appendChild(row);
   }
   const pal = $('#set-palette');
   pal.innerHTML = '';
-  for (const [id, p] of Object.entries(PALETTES)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; pal.appendChild(o); }
+  for (const [id, p] of Object.entries(PALETTES)) { const o = document.createElement('option'); o.value = id; o.textContent = tr(p.name); pal.appendChild(o); }
   pal.value = settings.palette;
   $('#set-subcolor').value = settings.subColor;
   $('#set-hudcolor').value = settings.hudColor || (PALETTES[settings.palette] || PALETTES.classic).hud;
@@ -183,14 +202,14 @@ function buildSettings() {
   $('#set-music').checked = settings.music ?? cfg.music;
   $('#set-touch').value = settings.touch;
   $('#set-vibrate').checked = settings.vibrate;
-  $('#pad-status').textContent = input.padConnected ? 'Gamepad connected.' : 'No gamepad detected (press a button to wake it).';
+  $('#pad-status').textContent = input.padConnected ? tr('Gamepad connected.') : tr('No gamepad detected (press a button to wake it).');
 }
 
 function startBind(action, slot, btn) {
   if (binding) binding.btn.classList.remove('wait');
   binding = { action, slot, btn };
   btn.classList.add('wait');
-  btn.textContent = 'press key…';
+  btn.textContent = tr('press key…');
   input.onKeyCapture = (code) => {
     input.onKeyCapture = null;
     btn.classList.remove('wait');
@@ -255,7 +274,7 @@ async function newGame(level = 0) {
   const d = difficulty(diffId());
   game = { diff: d, level, score: 0, lives: cfg.startLives || d.lives, token: null, stats: { tonnage: 0, ships: 0 }, startLevel: level + 1 };
   screenStack = [];
-  try { game.token = (await api.startRun(d.id, level + 1)).token; } catch (e) { game.token = null; toast('Offline: scores will not be saved'); }
+  try { game.token = (await api.startRun(d.id, level + 1)).token; } catch (e) { game.token = null; toast(tr('Offline: scores will not be saved')); }
   briefing();
 }
 
@@ -263,30 +282,34 @@ function briefing() {
   mode = 'brief';
   game.levelStartScore = game.score;
   game.levelStartLives = game.lives;
+  fillBrief();
+  // show the level's sea behind the briefing
+  world = new World({ level: game.level, diff: game.diff, lives: game.lives, score: game.score });
+  world.events.length = 0;
+  renderer.setWorld(world);
+  show('brief', false);
+}
+
+function fillBrief() {
   const lv = LEVELS[game.level];
-  $('#brief-op').textContent = `Operation ${lv.op} · Level ${game.level + 1} of ${LEVELS.length}`;
-  $('#brief-title').textContent = lv.name;
-  const tags = [THEATRES[lv.theatre].name, lv.time, lv.weather];
-  if (lv.thermo) tags.push('layer ' + lv.thermo + ' m');
-  if (lv.mines) tags.push('minefield');
-  if (lv.ice) tags.push('pack ice');
-  if (lv.planes) tags.push('aircraft');
-  if (lv.hunters) tags.push('hunter group');
+  $('#brief-op').textContent = tr('Operation {name} · Level {n} of {of}', { name: tr(lv.op), n: game.level + 1, of: LEVELS.length });
+  $('#brief-title').textContent = tr(lv.name);
+  const tags = [tr(THEATRES[lv.theatre].name), tr(TIMES[lv.time]), tr(WEATHERS[lv.weather])];
+  if (lv.thermo) tags.push(tr('layer {n} m', { n: lv.thermo }));
+  if (lv.mines) tags.push(tr('minefield'));
+  if (lv.ice) tags.push(tr('pack ice'));
+  if (lv.planes) tags.push(tr('aircraft'));
+  if (lv.hunters) tags.push(tr('hunter group'));
   $('#brief-tags').innerHTML = '';
   for (const t of tags) { const s = document.createElement('span'); s.textContent = t; $('#brief-tags').appendChild(s); }
-  $('#brief-text').textContent = lv.brief;
-  const facts = [['Quota', levelQuota(lv).toLocaleString('en') + ' t'], ['Convoys', lv.waves.length], ['Seabed', '≈' + lv.seabed + ' m'], ['Boats left', game.lives], ['Difficulty', game.diff.name], ['Score', game.score.toLocaleString('en')]];
+  $('#brief-text').textContent = tr(lv.brief);
+  const facts = [[tr('Quota'), levelQuota(lv).toLocaleString(locale()) + ' t'], [tr('Convoys'), lv.waves.length], [tr('Seabed'), '≈' + lv.seabed + ' m'], [tr('Boats left'), game.lives], [tr('Difficulty'), tr(game.diff.name)], [tr('Score'), game.score.toLocaleString(locale())]];
   $('#brief-facts').innerHTML = '';
   for (const [k, v] of facts) {
     const dt = document.createElement('dt'); dt.textContent = k;
     const dd = document.createElement('dd'); dd.textContent = v;
     $('#brief-facts').append(dt, dd);
   }
-  // show the level's sea behind the briefing
-  world = new World({ level: game.level, diff: game.diff, lives: game.lives, score: game.score });
-  world.events.length = 0;
-  renderer.setWorld(world);
-  show('brief', false);
 }
 
 function launch() {
@@ -314,24 +337,29 @@ function levelDone() {
   game.stats.ships += w.stats.ships;
   const reached = Math.min(LEVELS.length, game.level + 2);
   if ((settings.reached[game.diff.id] || 1) < reached) { settings.reached[game.diff.id] = reached; saveSettings(settings); }
-  $('#done-title').textContent = w.lv.name;
+  fillDone();
+  show('done', false);
+}
+
+function fillDone() {
+  const w = world;
+  $('#done-title').textContent = tr(w.lv.name);
   const b = w.bonus || {};
   const mul = game.diff.scoreMul;
   const rows = [
-    ['Ships sunk', `${w.stats.ships} · ${w.stats.tonnage.toLocaleString('en')} t`],
-    ['Escorts sunk', w.stats.escorts], ['Aircraft downed', w.stats.planes], ['Divers rescued', w.stats.divers],
-    ['Torpedo hits', `${w.stats.torpsHit} / ${w.stats.torpsFired}`],
-    ['Torpedoes left bonus', Math.round(b.torpedoes * mul).toLocaleString('en')], ['Hull bonus', Math.round(b.hull * mul).toLocaleString('en')],
-    ['Divers aboard bonus', Math.round(b.divers * mul).toLocaleString('en')], ['Speed bonus', Math.round(b.time * mul).toLocaleString('en')],
+    [tr('Ships sunk'), `${w.stats.ships} · ${w.stats.tonnage.toLocaleString(locale())} t`],
+    [tr('Escorts sunk'), w.stats.escorts], [tr('Aircraft downed'), w.stats.planes], [tr('Divers rescued'), w.stats.divers],
+    [tr('Torpedo hits'), `${w.stats.torpsHit} / ${w.stats.torpsFired}`],
+    [tr('Torpedoes left bonus'), Math.round(b.torpedoes * mul).toLocaleString(locale())], [tr('Hull bonus'), Math.round(b.hull * mul).toLocaleString(locale())],
+    [tr('Divers aboard bonus'), Math.round(b.divers * mul).toLocaleString(locale())], [tr('Speed bonus'), Math.round(b.time * mul).toLocaleString(locale())],
   ];
   const t = $('#done-table');
   t.innerHTML = '';
-  for (const [k, v] of rows) { const tr = t.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v; }
-  const tr = t.insertRow(); tr.className = 'total'; tr.insertCell().textContent = 'Score'; tr.insertCell().textContent = w.score.toLocaleString('en');
+  for (const [k, v] of rows) { const row = t.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
+  const total = t.insertRow(); total.className = 'total'; total.insertCell().textContent = tr('Score'); total.insertCell().textContent = w.score.toLocaleString(locale());
   const last = game.level + 1 >= LEVELS.length;
-  $('#done-op').textContent = last ? 'Campaign complete!' : 'Patrol complete';
-  $('#done [data-go=next]').textContent = last ? 'Finish' : 'Next patrol';
-  show('done', false);
+  $('#done-op').textContent = last ? tr('Campaign complete!') : tr('Patrol complete');
+  $('#done [data-go=next]').textContent = last ? tr('Finish') : tr('Next patrol');
 }
 
 function nextLevel() {
@@ -344,7 +372,7 @@ function retryAfterFail() {
   game.score = world.score;
   game.lives = world.lives;
   if (game.lives <= 0) { gameOver(false); return; }
-  toast('Quota missed. Try the patrol again.');
+  toast(tr('Quota missed. Try the patrol again.'));
   briefing();
 }
 
@@ -352,10 +380,9 @@ async function gameOver(victory) {
   mode = 'over';
   const w = world;
   game.score = w.score;
-  $('#over-title').textContent = victory ? 'Campaign complete' : 'Boat lost';
-  $('#over-score').textContent = game.score.toLocaleString('en');
-  $('#over-stats').textContent = `${game.diff.name} · reached level ${game.level + 1} · ${(game.stats.tonnage + (victory ? 0 : w.stats.tonnage)).toLocaleString('en')} t sunk`;
+  game.victory = victory;
   game.final = { tonnage: game.stats.tonnage + (victory ? 0 : w.stats.tonnage), ships: game.stats.ships + (victory ? 0 : w.stats.ships) };
+  fillOver();
   victory ? audio.fanfare() : audio.dirge();
   let qualifies = false;
   try {
@@ -365,7 +392,6 @@ async function gameOver(victory) {
   $('#name-entry').hidden = !qualifies || !game.token;
   $('#btn-submit').hidden = !qualifies || !game.token;
   if (qualifies && game.token) {
-    $('#over-rank').textContent = 'New high score! Enter your name for the Top 10.';
     const inp = $('#name-input');
     inp.maxLength = cfg.maxNameLength;
     inp.value = settings.name || '';
@@ -375,6 +401,12 @@ async function gameOver(victory) {
     show('over', false);
     submitScore(settings.name || 'Captain', true);
   }
+}
+
+function fillOver() {
+  $('#over-title').textContent = game.victory ? tr('Campaign complete') : tr('Boat lost');
+  $('#over-score').textContent = game.score.toLocaleString(locale());
+  $('#over-stats').textContent = tr('{difficulty} · reached level {n} · {tons} t sunk', { difficulty: tr(game.diff.name), n: game.level + 1, tons: game.final.tonnage.toLocaleString(locale()) });
 }
 
 async function submitScore(name, quiet) {
@@ -388,12 +420,12 @@ async function submitScore(name, quiet) {
     });
     game.lastRank = r.rank;
     if (!quiet) {
-      toast(r.rank ? `Saved — rank ${r.rank}!` : 'Score saved');
+      toast(r.rank ? tr('Saved — rank {n}!', { n: r.rank }) : tr('Score saved'));
       show('scores', false);
       buildScores(game.diff.id);
     }
   } catch (e) {
-    if (!quiet) toast('Could not save: ' + e.message);
+    if (!quiet) toast(tr('Could not save: {error}', { error: reason(e) }));
   }
 }
 
@@ -553,7 +585,7 @@ function activate() {
 function menuKey(code, acts, e) {
   if (mode === 'play') {
     if (acts.includes('pause')) { pause(); return; }
-    if (acts.includes('mute')) { settings.sfx = !settings.sfx; saveSettings(settings); applySettings(); toast(settings.sfx ? 'Sound on' : 'Sound off'); }
+    if (acts.includes('mute')) { settings.sfx = !settings.sfx; saveSettings(settings); applySettings(); toast(settings.sfx ? tr('Sound on') : tr('Sound off')); }
     return;
   }
   if (binding) return;
@@ -661,6 +693,10 @@ function resize() {
   canvas.style.height = h + 'px';
   renderer.resize(w, h, window.devicePixelRatio || 1);
 }
+
+setLang(pickLang(settings.lang));
+mountFlags((code) => { settings.lang = code; saveSettings(settings); });
+onLang(refreshScreen);
 
 // --- boot --------------------------------------------------------------------------------------------
 async function boot() {

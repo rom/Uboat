@@ -9,6 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/flags.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -19,20 +20,20 @@
   <section class="screen" id="title" data-screen>
     <div class="logo">
       <div class="logo-sub">Convoy raider · 24 patrols</div>
-      <h1 class="chrome">UNDERVATTENSBÅT</h1>
+      <h1 class="chrome" translate="no">UNDERVATTENSBÅT</h1>
       <div class="logo-rule"></div>
     </div>
     <nav class="menu">
       <button data-go="play" class="primary">Start patrol</button>
-      <button data-go="difficulty">Difficulty: <b id="diff-label">Normal</b></button>
+      <button data-go="difficulty">Difficulty: <b id="diff-label"></b></button>
       <button data-go="levels" id="btn-levels">Choose level</button>
       <button data-go="scores">Top 10</button>
       <button data-go="settings">Settings</button>
       <button data-go="help">How to play</button>
       <button data-go="fullscreen" id="btn-fs">Full screen</button>
     </nav>
-    <p class="hint" id="title-hint">Arrows / WASD · Space fires · Q periscope</p>
-    <p class="arcade-hint" id="arcade-hint" hidden>Hold <kbd>Esc</kbd> to return to the arcade</p>
+    <p class="hint" id="title-hint"></p>
+    <p class="arcade-hint" id="arcade-hint" data-i18n hidden>Hold <kbd>Esc</kbd> to return to the arcade</p>
     <p class="version" id="version"></p>
   </section>
 
@@ -70,18 +71,18 @@
   </section>
 
   <section class="screen panel" id="done" data-screen>
-    <div class="op" id="done-op">Patrol complete</div>
+    <div class="op" id="done-op"></div>
     <h2 id="done-title"></h2>
     <table class="tally" id="done-table"></table>
-    <nav class="row"><button class="primary" data-go="next">Next patrol</button></nav>
+    <nav class="row"><button class="primary" data-go="next"></button></nav>
   </section>
 
   <section class="screen panel" id="over" data-screen>
-    <h2 id="over-title">Boat lost</h2>
+    <h2 id="over-title"></h2>
     <p class="big-score" id="over-score"></p>
     <p class="sub" id="over-stats"></p>
     <div id="name-entry" hidden>
-      <p class="congrats" id="over-rank"></p>
+      <p class="congrats">New high score! Enter your name for the Top 10.</p>
       <label class="name"><span>Your name</span><input id="name-input" maxlength="14" autocomplete="nickname" spellcheck="false"></label>
       <div class="keys" id="name-keys"></div>
     </div>
@@ -135,14 +136,14 @@
     <div class="help">
       <div>
         <h3>The patrol</h3>
-        <p>Convoys cross the sea from one side to the other. Sink enough tonnage to meet the <b>quota</b> before they get away. Escorts, aircraft and hunter groups will try to stop you.</p>
+        <p data-i18n>Convoys cross the sea from one side to the other. Sink enough tonnage to meet the <b>quota</b> before they get away. Escorts, aircraft and hunter groups will try to stop you.</p>
         <h3>Attacking</h3>
-        <p>Torpedoes run straight ahead and can be fired from up to <b>40 m</b>. After launch they climb to their <b>running depth</b>; a torpedo hits a ship only if it runs shallower than the ship's <b>draught</b>. Too close and a deep shot passes under before it has climbed.</p>
-        <p>Raise the <b>periscope</b> between 6 and 18 m to identify the target. The torpedo computer then sets the running depth just under its keel line — deep enough to pass <b>under shallow escorts</b> and hit the merchant behind them. Unidentified targets get a shallow 4 m setting. Motor launches are too shallow for torpedoes: use the deck gun.</p>
+        <p data-i18n>Torpedoes run straight ahead and can be fired from up to <b>40 m</b>. After launch they climb to their <b>running depth</b>; a torpedo hits a ship only if it runs shallower than the ship's <b>draught</b>. Too close and a deep shot passes under before it has climbed.</p>
+        <p data-i18n>Raise the <b>periscope</b> between 6 and 18 m to identify the target. The torpedo computer then sets the running depth just under its keel line — deep enough to pass <b>under shallow escorts</b> and hit the merchant behind them. Unidentified targets get a shallow 4 m setting. Motor launches are too shallow for torpedoes: use the deck gun.</p>
       </div>
       <div>
         <h3>Staying alive</h3>
-        <p>Escorts listen with hydrophones and ping with sonar. Speed makes noise; <b>silent running</b> is quieter. The <b>thermal layer</b> hides you from sonar. Surfaced or with the periscope up, you can be seen. When found, escorts run over you and drop depth charges. Dive deep, change course, release a <b>decoy</b>.</p>
+        <p data-i18n>Escorts listen with hydrophones and ping with sonar. Speed makes noise; <b>silent running</b> is quieter. The <b>thermal layer</b> hides you from sonar. Surfaced or with the periscope up, you can be seen. When found, escorts run over you and drop depth charges. Dive deep, change course, release a <b>decoy</b>.</p>
         <p>The battery drains under water; surface to recharge — if it's safe. Below the red test depth the hull starts to give.</p>
         <h3>Divers</h3>
         <p>Pick up stranded divers (up to six) and surface to deliver them for a bonus.</p>
@@ -164,6 +165,6 @@
 </div>
 <button id="pause-btn" aria-label="Pause" hidden>❚❚</button>
 <div id="toast" role="status" aria-live="polite"></div>
-<noscript>Undervattensbåt needs JavaScript.</noscript>
+<noscript>Undervattensbåt needs JavaScript. · Undervattensbåt behöver JavaScript.</noscript>
 </body>
 </html>

@@ -177,3 +177,10 @@ label.name { display: flex; gap: 0.8rem; align-items: center; justify-content: c
 @media (orientation: portrait) and (max-width: 700px) {
   .buttons { grid-template-columns: repeat(3, 3.8rem); grid-template-rows: repeat(2, 3.8rem); }
 }
+
+/* language flags: narrow screens keep their corner free */
+@media (max-width: 1080px) {
+  #ui { padding-top: calc(52px + env(safe-area-inset-top)); }
+  .screen { max-height: calc(100dvh - 60px - env(safe-area-inset-top)); }
+}
+:lang(sv) .buttons button:not(.b-fire) { font-size: 0.55rem; letter-spacing: 0; }
