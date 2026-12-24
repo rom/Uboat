@@ -2,6 +2,7 @@
 // weather, the periscope view and the HUD. Reads the World; never changes it.
 
 import { THEATRES, SHIPS } from './levels.js';
+import { t as tr, N_, locale } from './i18n.js';
 import { waveY, PERI_MIN, PERI_MAX, FIRE_MAX, TEST_DEPTH, TORP_RANGE, TORP_SPEED, TORP_CLIMB, runDepth, rng } from './world.js';
 import { shipSprite, drawSub, drawPlane, drawDiver, drawMine, drawCharge, drawTorpedo, funnelTops, bridgePos, shade } from './sprites.js';
 
@@ -9,13 +10,13 @@ const BASE_H = 540;   // world units visible vertically on a wide screen
 const MIN_W = 700;    // ... and at least this many horizontally
 
 export const PALETTES = {
-  classic:      { name: 'Classic',        hud: '#7fe0ff', accent: '#ffd166', danger: '#ff4d5e', good: '#7dff9b' },
-  nightvision:  { name: 'Night vision',   hud: '#8dff8d', accent: '#d4ff7a', danger: '#ffe14d', good: '#8dff8d', grade: ['color', '#1d6b1d', 0.62] },
-  amber:        { name: 'Amber CRT',      hud: '#ffb347', accent: '#ffd88a', danger: '#ff5a3c', good: '#ffe08a', grade: ['color', '#8a5a1a', 0.4] },
-  arctic:       { name: 'Arctic',         hud: '#bfe9ff', accent: '#ffffff', danger: '#ff6b81', good: '#9cf6d8', grade: ['soft-light', '#5aa0d8', 0.35] },
-  noir:         { name: 'Film noir',      hud: '#f2f2f2', accent: '#ffffff', danger: '#ff3030', good: '#d0d0d0', grade: ['saturation', '#808080', 1] },
-  highcontrast: { name: 'High contrast',  hud: '#ffffff', accent: '#ffff00', danger: '#ff2a2a', good: '#00ff66', outline: true },
-  colorblind:   { name: 'Colour-blind safe', hud: '#56b4e9', accent: '#f0e442', danger: '#e69f00', good: '#009e73' },
+  classic:      { name: N_('Classic'),        hud: '#7fe0ff', accent: '#ffd166', danger: '#ff4d5e', good: '#7dff9b' },
+  nightvision:  { name: N_('Night vision'),   hud: '#8dff8d', accent: '#d4ff7a', danger: '#ffe14d', good: '#8dff8d', grade: ['color', '#1d6b1d', 0.62] },
+  amber:        { name: N_('Amber CRT'),      hud: '#ffb347', accent: '#ffd88a', danger: '#ff5a3c', good: '#ffe08a', grade: ['color', '#8a5a1a', 0.4] },
+  arctic:       { name: N_('Arctic'),         hud: '#bfe9ff', accent: '#ffffff', danger: '#ff6b81', good: '#9cf6d8', grade: ['soft-light', '#5aa0d8', 0.35] },
+  noir:         { name: N_('Film noir'),      hud: '#f2f2f2', accent: '#ffffff', danger: '#ff3030', good: '#d0d0d0', grade: ['saturation', '#808080', 1] },
+  highcontrast: { name: N_('High contrast'),  hud: '#ffffff', accent: '#ffff00', danger: '#ff2a2a', good: '#00ff66', outline: true },
+  colorblind:   { name: N_('Colour-blind safe'), hud: '#56b4e9', accent: '#f0e442', danger: '#e69f00', good: '#009e73' },
 };
 
 const QUALITY = {
@@ -26,6 +27,7 @@ const QUALITY = {
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const dec = (v) => v.toFixed(1).replace('.', locale() === 'sv-SE' ? ',' : '.');
 const lerp = (a, b, t) => a + (b - a) * t;
 
 function mix(c1, c2, t) {
@@ -188,7 +190,7 @@ export class Renderer {
       case 'dud': this.add({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.3, size: 6, type: 'flash' }); break;
       case 'planeDown': for (let i = 0; i < 10; i++) this.add({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, life: 1, size: 3, type: 'fire' }); break;
       case 'settle': for (let i = 0; i < 30; i++) this.add({ x: e.x + (Math.random() - 0.5) * 80, y: e.y, vx: (Math.random() - 0.5) * 20, vy: -Math.random() * 6, life: 3, size: 6, type: 'silt', grow: 6 }); break;
-      case 'msg': this.messages.push({ text: e.text, kind: e.kind, t: 0 }); if (this.messages.length > 5) this.messages.shift(); break;
+      case 'msg': this.messages.push({ text: e.text, params: e.params, kind: e.kind, t: 0 }); if (this.messages.length > 5) this.messages.shift(); break;
       default:
     }
   }
@@ -415,7 +417,7 @@ export class Renderer {
     this.drawGrade(ctx);
     if (scope) this.drawPeriscope(ctx);
     this.drawPost(ctx);
-    if (!opts.attract && !opts.noHud) this.drawHud(ctx, scope);
+    if (!opts.attract && !opts.noHud) this.drawHud(ctx, scope, opts.paused);
   }
 
   drawSky(ctx, v) {
@@ -1262,17 +1264,17 @@ export class Renderer {
     const lines = [];
     const bearing = tg ? (tg.x >= s.x ? 90 : 270) : (s.facing > 0 ? 90 : 270);
     if (tg) {
-      const cls = tg.known ? tg.c.name.toUpperCase() : 'UNKNOWN';
-      lines.push(['TARGET', cls]);
-      if (tg.known) lines.push(['TONNAGE', tg.escort ? '-' : tg.c.tons.toLocaleString('en') + ' t']);
-      lines.push(['DRAUGHT', tg.known ? tg.c.draft + ' m' : '?']);
-      lines.push(['RANGE', Math.round(Math.abs(tg.x - s.x)) + ' m']);
-      lines.push(['SPEED', Math.round(tg.speed / 2) + ' kn']);
-      lines.push(['COURSE', (tg.dir > 0 ? '090' : '270')]);
-      lines.push(['BEARING', String(bearing).padStart(3, '0')]);
-    } else lines.push(['TARGET', 'NONE']);
-    lines.push(['DEPTH', Math.round(s.y) + ' m']);
-    lines.push(['TORP SET', runDepth(tg).toFixed(0) + ' m']);
+      const cls = tg.known ? tr(tg.c.name).toUpperCase() : tr('UNKNOWN');
+      lines.push([tr('TARGET'), cls]);
+      if (tg.known) lines.push([tr('TONNAGE'), tg.escort ? '-' : tg.c.tons.toLocaleString(locale()) + ' t']);
+      lines.push([tr('DRAUGHT'), tg.known ? tg.c.draft + ' m' : '?']);
+      lines.push([tr('RANGE'), Math.round(Math.abs(tg.x - s.x)) + ' m']);
+      lines.push([tr('SPEED'), Math.round(tg.speed / 2) + ' ' + tr('kn')]);
+      lines.push([tr('COURSE'), (tg.dir > 0 ? '090' : '270')]);
+      lines.push([tr('BEARING'), String(bearing).padStart(3, '0')]);
+    } else lines.push([tr('TARGET'), tr('NONE')]);
+    lines.push([tr('DEPTH'), Math.round(s.y) + ' m']);
+    lines.push([tr('TORP SET'), runDepth(tg).toFixed(0) + ' m']);
     lines.forEach(([k, v], i) => {
       ctx.globalAlpha = a * 0.7;
       ctx.fillText(k, lx, ty + i * fs * 1.5);
@@ -1284,12 +1286,12 @@ export class Renderer {
     if (sol) {
       const assist = w.diff.assist;
       let txt, c2;
-      if (sol.tooClose) { txt = 'TOO CLOSE - TORPEDO STILL CLIMBING'; c2 = p.danger; }
-      else if (!sol.depthOk) { txt = 'RUNS UNDER THE HULL'; c2 = p.danger; }
-      else if (sol.blocked) { txt = 'BLOCKED BY ' + (sol.blocked.known ? sol.blocked.c.name.toUpperCase() : 'CONTACT'); c2 = p.danger; }
-      else if (!sol.inRange) { txt = sol.t > 0 ? 'OUT OF RANGE' : 'NO SOLUTION'; c2 = p.accent; }
-      else if (assist >= 1) { txt = 'SOLUTION  ' + sol.t.toFixed(1) + ' s  - FIRE!'; c2 = p.good; }
-      else { txt = 'RUN TIME ' + sol.t.toFixed(1) + ' s'; c2 = p.hud; }
+      if (sol.tooClose) { txt = tr('TOO CLOSE - TORPEDO STILL CLIMBING'); c2 = p.danger; }
+      else if (!sol.depthOk) { txt = tr('RUNS UNDER THE HULL'); c2 = p.danger; }
+      else if (sol.blocked) { txt = tr('BLOCKED BY {name}', { name: sol.blocked.known ? tr(sol.blocked.c.name).toUpperCase() : tr('CONTACT') }); c2 = p.danger; }
+      else if (!sol.inRange) { txt = sol.t > 0 ? tr('OUT OF RANGE') : tr('NO SOLUTION'); c2 = p.accent; }
+      else if (assist >= 1) { txt = tr('SOLUTION  {n} s  - FIRE!', { n: dec(sol.t) }); c2 = p.good; }
+      else { txt = tr('RUN TIME {n} s', { n: dec(sol.t) }); c2 = p.hud; }
       ctx.font = `700 ${fs * 1.2}px ui-monospace, Menlo, Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = c2;
@@ -1298,7 +1300,7 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.font = `500 ${fs * 0.75}px system-ui, sans-serif`;
     ctx.fillStyle = rgba(col, 0.75);
-    ctx.fillText(tg ? '◀ ▶ change target  ·  FIRE launches  ·  SCOPE lowers' : 'No target ahead  ·  lower the scope to turn', cx, cy + R * 0.78);
+    ctx.fillText(tg ? tr('◀ ▶ change target  ·  FIRE launches  ·  SCOPE lowers') : tr('No target ahead  ·  lower the scope to turn'), cx, cy + R * 0.78);
     ctx.restore();
   }
 
@@ -1337,7 +1339,7 @@ export class Renderer {
     }
   }
 
-  drawHud(ctx, scope) {
+  drawHud(ctx, scope, paused) {
     const w = this.world, s = w.sub, u = this.u, p = this.pal;
     const W = this.W, H = this.H;
     const m = 14 * u;
@@ -1353,14 +1355,16 @@ export class Renderer {
     ctx.fillStyle = p.hud;
     ctx.font = `700 ${30 * u}px ${mono}`;
     ctx.textAlign = 'left';
-    ctx.fillText(w.score.toLocaleString('en').padStart(9, ' '), m + 12 * u, m + 10 * u);
+    ctx.fillText(w.score.toLocaleString(locale()).padStart(9, ' '), m + 12 * u, m + 10 * u);
     ctx.font = `600 ${12 * u}px ${sans}`;
     ctx.fillStyle = rgba(p.hud, 0.75);
-    ctx.fillText(`LEVEL ${w.levelIndex + 1} · ${w.lv.name.toUpperCase()}`, m + 12 * u, m + 46 * u);
-    this.bar(ctx, m + 12 * u, m + 80 * u, pw - 24 * u, 7 * u, w.stats.tonnage / w.quota, p.accent, 'QUOTA', `${w.stats.tonnage.toLocaleString('en')} / ${w.quota.toLocaleString('en')} t`);
+    ctx.fillText(`${tr('LEVEL {n}', { n: w.levelIndex + 1 })} · ${tr(w.lv.name).toUpperCase()}`, m + 12 * u, m + 46 * u);
+    this.bar(ctx, m + 12 * u, m + 80 * u, pw - 24 * u, 7 * u, w.stats.tonnage / w.quota, p.accent, tr('QUOTA'), `${w.stats.tonnage.toLocaleString(locale())} / ${w.quota.toLocaleString(locale())} t`);
 
-    // right: lives, torpedoes, decoys, gun
+    // right: lives, torpedoes, decoys, gun (the language flags are here while paused)
     const rw = 230 * u, rx = W - m - rw;
+    ctx.save();
+    if (paused) ctx.globalAlpha = 0;
     this.panel(ctx, rx, m, rw, 96 * u);
     for (let i = 0; i < Math.min(w.lives, 6); i++) {
       ctx.save();
@@ -1375,7 +1379,7 @@ export class Renderer {
     ctx.fillText(String(s.torps).padStart(2, '0'), rx + 12 * u, m + 40 * u);
     ctx.font = `600 ${11 * u}px ${sans}`;
     ctx.fillStyle = rgba(p.hud, 0.7);
-    ctx.fillText('TORPEDOES', rx + 12 * u, m + 66 * u);
+    ctx.fillText(tr('TORPEDOES'), rx + 12 * u, m + 66 * u);
     for (let i = 0; i < 4; i++) {
       const x = rx + 56 * u + i * 18 * u, y = m + 44 * u;
       ctx.fillStyle = i < s.tubes ? p.good : 'rgba(255,255,255,0.12)';
@@ -1387,12 +1391,13 @@ export class Renderer {
     }
     ctx.fillStyle = rgba(p.hud, 0.85);
     ctx.font = `600 ${12 * u}px ${sans}`;
-    ctx.fillText(`DECOYS ${s.decoys}`, rx + 140 * u, m + 46 * u);
-    ctx.fillText(`GUN ${s.gunAmmo}`, rx + 140 * u, m + 66 * u);
+    ctx.fillText(tr('DECOYS {n}', { n: s.decoys }), rx + 140 * u, m + 46 * u);
+    ctx.fillText(tr('GUN {n}', { n: s.gunAmmo }), rx + 140 * u, m + 66 * u);
     if (s.divers) {
       ctx.fillStyle = p.good;
-      ctx.fillText(`DIVERS ${s.divers}/6`, rx + 12 * u, m + 80 * u);
+      ctx.fillText(tr('DIVERS {n}/6', { n: s.divers }), rx + 12 * u, m + 80 * u);
     }
+    ctx.restore();
 
     // sonar strip: a cross-section of the whole level
     const sw = Math.min(W - pw - rw - 6 * m, 520 * u), sh = 62 * u;
@@ -1462,22 +1467,22 @@ export class Renderer {
       ctx.font = `600 ${10 * u}px ${sans}`;
       ctx.fillStyle = rgba(p.hud, 0.6);
       ctx.textBaseline = 'top';
-      ctx.fillText('DEPTH', gx + 8 * u, gy + gh + 16 * u);
+      ctx.fillText(tr('DEPTH'), gx + 8 * u, gy + gh + 16 * u);
     }
 
     // bottom left: hull, battery, speed
     const bw = 260 * u, by = H - m - 92 * u;
     this.panel(ctx, m, by, bw, 92 * u);
-    this.bar(ctx, m + 12 * u, by + 26 * u, bw - 24 * u, 8 * u, s.hull / 100, s.hull > 50 ? p.good : s.hull > 25 ? p.accent : p.danger, 'HULL', Math.round(s.hull) + '%');
-    this.bar(ctx, m + 12 * u, by + 58 * u, bw - 24 * u, 8 * u, s.battery / 100, s.battery > 30 ? p.hud : p.danger, s.y < 3 ? 'BATTERY ⚡ CHARGING' : 'BATTERY', Math.round(s.battery) + '%');
+    this.bar(ctx, m + 12 * u, by + 26 * u, bw - 24 * u, 8 * u, s.hull / 100, s.hull > 50 ? p.good : s.hull > 25 ? p.accent : p.danger, tr('HULL'), Math.round(s.hull) + '%');
+    this.bar(ctx, m + 12 * u, by + 58 * u, bw - 24 * u, 8 * u, s.battery / 100, s.battery > 30 ? p.hud : p.danger, s.y < 3 ? tr('BATTERY ⚡ CHARGING') : tr('BATTERY'), Math.round(s.battery) + '%');
     ctx.font = `600 ${12 * u}px ${sans}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = rgba(p.hud, 0.85);
-    const status = [s.y < 3 ? 'SURFACED' : s.scope ? 'PERISCOPE' : s.y <= PERI_MAX ? 'PERISCOPE DEPTH' : 'SUBMERGED'];
-    if (s.silent) status.push('SILENT');
-    if (w.lv.thermo && s.y > w.lv.thermo) status.push('BELOW LAYER');
-    ctx.fillText(`${Math.round(Math.abs(s.vx) / 2)} KN · ${status.join(' · ')}`, m + 12 * u, by + 72 * u);
+    const status = [s.y < 3 ? tr('SURFACED') : s.scope ? tr('PERISCOPE') : s.y <= PERI_MAX ? tr('PERISCOPE DEPTH') : tr('SUBMERGED')];
+    if (s.silent) status.push(tr('SILENT'));
+    if (w.lv.thermo && s.y > w.lv.thermo) status.push(tr('BELOW LAYER'));
+    ctx.fillText(`${Math.round(Math.abs(s.vx) / 2)} ${tr('KN')} · ${status.join(' · ')}`, m + 12 * u, by + 72 * u);
 
     // detection meter
     const dw = 240 * u, dx = W / 2 - dw / 2, dyy = H - m - 44 * u;
@@ -1487,7 +1492,7 @@ export class Renderer {
     ctx.fillStyle = acol;
     ctx.font = `700 ${13 * u}px ${sans}`;
     ctx.textAlign = 'center';
-    ctx.fillText(al >= 0.99 ? '● DETECTED' : al > 0.4 ? '◐ SUSPICIOUS' : '○ UNDETECTED', W / 2, dyy + 6 * u);
+    ctx.fillText(al >= 0.99 ? '● ' + tr('DETECTED') : al > 0.4 ? '◐ ' + tr('SUSPICIOUS') : '○ ' + tr('UNDETECTED'), W / 2, dyy + 6 * u);
     this.bar(ctx, dx + 14 * u, dyy + 28 * u, dw - 28 * u, 6 * u, al, acol);
 
     // target box (bottom right)
@@ -1498,21 +1503,21 @@ export class Renderer {
       ctx.textAlign = 'left';
       ctx.fillStyle = p.hud;
       ctx.font = `700 ${14 * u}px ${sans}`;
-      ctx.fillText(tg.known ? tg.c.name.toUpperCase() : 'UNIDENTIFIED CONTACT', tx + 12 * u, ty + 10 * u);
+      ctx.fillText(tg.known ? tr(tg.c.name).toUpperCase() : tr('UNIDENTIFIED CONTACT'), tx + 12 * u, ty + 10 * u);
       ctx.font = `600 ${12 * u}px ${mono}`;
       ctx.fillStyle = rgba(p.hud, 0.8);
-      const info = [`RANGE ${Math.round(Math.abs(tg.x - s.x))} m`, tg.known ? `DRAUGHT ${tg.c.draft} m` : 'DRAUGHT ?', `TORP ${runDepth(tg).toFixed(0)} m`];
+      const info = [tr('RANGE {n} m', { n: Math.round(Math.abs(tg.x - s.x)) }), tr('DRAUGHT {n}', { n: tg.known ? tg.c.draft + ' m' : '?' }), tr('TORP {n} m', { n: runDepth(tg).toFixed(0) })];
       ctx.fillText(info.join('  '), tx + 12 * u, ty + 34 * u);
       const sol = w.solution(tg);
-      let txt = 'PERISCOPE TO IDENTIFY', c2 = rgba(p.hud, 0.6);
-      if (s.y > FIRE_MAX) { txt = 'TOO DEEP TO FIRE'; c2 = p.danger; }
+      let txt = tr('PERISCOPE TO IDENTIFY'), c2 = rgba(p.hud, 0.6);
+      if (s.y > FIRE_MAX) { txt = tr('TOO DEEP TO FIRE'); c2 = p.danger; }
       else if (sol) {
         if (w.diff.assist >= 1 || tg.known) {
-          if (sol.tooClose) { txt = 'TOO CLOSE: TORPEDO STILL CLIMBING'; c2 = p.danger; }
-          else if (!sol.depthOk) { txt = 'TORPEDO RUNS UNDER HULL'; c2 = p.danger; }
-          else if (sol.blocked) { txt = 'ANOTHER HULL IN THE WAY'; c2 = p.danger; }
-          else if (!sol.inRange) { txt = 'OUT OF TORPEDO RANGE'; c2 = p.accent; }
-          else { txt = w.diff.assist >= 1 ? `IN PARAMETERS · ${sol.t.toFixed(1)} s` : `RUN ${sol.t.toFixed(1)} s`; c2 = w.diff.assist >= 1 ? p.good : p.hud; }
+          if (sol.tooClose) { txt = tr('TOO CLOSE: TORPEDO STILL CLIMBING'); c2 = p.danger; }
+          else if (!sol.depthOk) { txt = tr('TORPEDO RUNS UNDER HULL'); c2 = p.danger; }
+          else if (sol.blocked) { txt = tr('ANOTHER HULL IN THE WAY'); c2 = p.danger; }
+          else if (!sol.inRange) { txt = tr('OUT OF TORPEDO RANGE'); c2 = p.accent; }
+          else { txt = w.diff.assist >= 1 ? tr('IN PARAMETERS · {n} s', { n: dec(sol.t) }) : tr('RUN {n} s', { n: dec(sol.t) }); c2 = w.diff.assist >= 1 ? p.good : p.hud; }
         }
       }
       ctx.font = `700 ${13 * u}px ${sans}`;
@@ -1524,6 +1529,9 @@ export class Renderer {
     ctx.textAlign = 'center';
     let my = H * 0.2;
     for (const msg of this.messages) {
+      const params = {};
+      for (const [k, v] of Object.entries(msg.params)) params[k] = typeof v === 'number' ? v.toLocaleString(locale()) : tr(v);
+      const text = tr(msg.text, params);
       const a = Math.min(1, msg.t * 4, (msg.kind === 'title' ? 4.5 : 3.6) - msg.t);
       ctx.globalAlpha = clamp(a, 0, 1);
       if (msg.kind === 'title') {
@@ -1531,14 +1539,14 @@ export class Renderer {
         ctx.fillStyle = p.accent;
         ctx.shadowColor = 'rgba(0,0,0,0.6)';
         ctx.shadowBlur = 8 * u;
-        ctx.fillText(msg.text, W / 2, my);
+        ctx.fillText(text, W / 2, my);
         my += 48 * u;
       } else {
         ctx.font = `700 ${17 * u}px ${sans}`;
         ctx.fillStyle = msg.kind === 'danger' ? p.danger : msg.kind === 'good' ? p.good : msg.kind === 'warn' ? p.accent : p.hud;
         ctx.shadowColor = 'rgba(0,0,0,0.7)';
         ctx.shadowBlur = 6 * u;
-        ctx.fillText(msg.text, W / 2, my);
+        ctx.fillText(text, W / 2, my);
         my += 26 * u;
       }
       ctx.shadowBlur = 0;

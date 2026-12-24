@@ -6,6 +6,7 @@
 // one metre on the HUD.
 
 import { SHIPS, PLANES, LEVELS, levelQuota } from './levels.js';
+import { N_ } from './i18n.js';
 
 export const PERI_MIN = 6;     // periscope can be raised between these depths
 export const PERI_MAX = 18;
@@ -104,16 +105,18 @@ export class World {
     for (let i = 0; i < Math.min(3, lv.divers); i++) this.spawnDiver();
     this.sub = this.newSub(this.W * 0.5, 60, 1);
     this.sub.torps = opts.torpedoes ?? this.diff.torpedoes;
-    this.msg('Level ' + (opts.level + 1) + ': ' + lv.name, 'title');
+    this.msg(N_('Level {n}: {name}'), 'title', { n: opts.level + 1, name: lv.name });
   }
 
   emit(e) { this.events.push(e); }
-  msg(text, kind = 'info') {
+  /** A message for the HUD, which translates the text and the names in params. */
+  msg(text, kind = 'info', params = {}) {
     // the same message twice within 1.5 s is noise
     this.lastMsg = this.lastMsg || {};
-    if (this.lastMsg[text] && this.time - this.lastMsg[text] < 1.5) return;
-    this.lastMsg[text] = this.time;
-    this.emit({ t: 'msg', text, kind });
+    const key = text + JSON.stringify(params);
+    if (this.lastMsg[key] && this.time - this.lastMsg[key] < 1.5) return;
+    this.lastMsg[key] = this.time;
+    this.emit({ t: 'msg', text, params, kind });
   }
 
   addScore(points) {
@@ -247,7 +250,7 @@ export class World {
     });
     this.waveIndex++;
     this.waveTimer = 48;
-    this.msg(dir > 0 ? 'Convoy approaching from the west' : 'Convoy approaching from the east', 'warn');
+    this.msg(dir > 0 ? N_('Convoy approaching from the west') : N_('Convoy approaching from the east'), 'warn');
     this.emit({ t: 'convoy', dir });
   }
 
@@ -259,7 +262,7 @@ export class World {
     sh.ai.aware = 0.25;
     sh.speed = SHIPS[cls].speed * 0.7 * this.diff.enemySpeed;
     this.ships.push(sh);
-    this.msg('Hunter group detected: ' + SHIPS[cls].name, 'danger');
+    this.msg(N_('Hunter group detected: {name}'), 'danger', { name: SHIPS[cls].name });
   }
 
   spawnPlane() {
@@ -366,7 +369,7 @@ export class World {
       if (floe && s.vy < -6) {
         this.emit({ t: 'bump', x: s.x, y: s.y });
         this.damageSub(Math.min(10, -s.vy * 0.25), 'ice');
-        if (!s.iceMsgT || this.time - s.iceMsgT > 4) { this.msg('Ice above! Cannot surface here', 'warn'); s.iceMsgT = this.time; }
+        if (!s.iceMsgT || this.time - s.iceMsgT > 4) { this.msg(N_('Ice above! Cannot surface here'), 'warn'); s.iceMsgT = this.time; }
       }
       s.y = ceiling;
       s.vy = Math.max(0, s.vy);
@@ -379,7 +382,7 @@ export class World {
         if (s.divers > 0) {
           const p = this.addScore(s.divers * 500);
           this.stats.divers += s.divers;
-          this.msg(s.divers + ' divers delivered +' + p, 'good');
+          this.msg(s.divers === 1 ? N_('1 diver delivered +{p}') : N_('{n} divers delivered +{p}'), 'good', { n: s.divers, p });
           this.emit({ t: 'divers', n: s.divers });
           s.divers = 0;
         }
@@ -411,7 +414,7 @@ export class World {
     const sf = Math.abs(s.vx) / 48;
     if (s.y < 3) s.battery = Math.min(100, s.battery + 7 * dt);
     else s.battery = Math.max(0, s.battery - (0.1 + 0.85 * sf * sf) * this.diff.battery * dt);
-    if (s.battery <= 0 && !s.battMsg) { s.battMsg = true; this.msg('Battery flat! Surface to recharge', 'danger'); }
+    if (s.battery <= 0 && !s.battMsg) { s.battMsg = true; this.msg(N_('Battery flat! Surface to recharge'), 'danger'); }
     if (s.battery > 10) s.battMsg = false;
 
     // noise for hydrophones
@@ -422,7 +425,7 @@ export class World {
     if (inp.scope) {
       if (s.scope) s.scope = false;
       else if (scopeOk) { s.scope = true; this.emit({ t: 'scope', up: true }); }
-      else this.msg(s.y < PERI_MIN ? 'Periscope: too shallow' : 'Periscope: come up to ' + PERI_MAX + ' m', 'warn');
+      else this.msg(s.y < PERI_MIN ? N_('Periscope: too shallow') : N_('Periscope: come up to {n} m'), 'warn', { n: PERI_MAX });
     }
     if (s.scope && !scopeOk) { s.scope = false; this.emit({ t: 'scope', up: false }); }
     s.scopeH = approach(s.scopeH, s.scope ? 1 : 0, dt * 2.5);
@@ -439,7 +442,7 @@ export class World {
 
     if (inp.silent) {
       s.silent = !s.silent;
-      this.msg(s.silent ? 'Silent running' : 'Silent running off', 'info');
+      this.msg(s.silent ? N_('Silent running') : N_('Silent running off'), 'info');
     }
 
     // torpedoes: 4 bow tubes, reloaded one at a time
@@ -459,8 +462,8 @@ export class World {
         s.decoyCd = 2;
         this.decoys.push({ x: s.x - s.facing * 30, y: s.y, t: 0, life: 11 });
         this.emit({ t: 'decoy', x: s.x, y: s.y });
-        this.msg('Decoy released', 'info');
-      } else if (s.decoys <= 0) this.msg('No decoys left', 'warn');
+        this.msg(N_('Decoy released'), 'info');
+      } else if (s.decoys <= 0) this.msg(N_('No decoys left'), 'warn');
     }
 
     if (s.hull < 35) s.leak += dt;
@@ -498,9 +501,9 @@ export class World {
   fireTorpedo() {
     const s = this.sub;
     if (s.flipping > 0) return;
-    if (s.y > FIRE_MAX) { this.msg('Too deep to fire - come up to ' + FIRE_MAX + ' m', 'warn'); this.emit({ t: 'denied' }); return; }
-    if (s.torps <= 0) { this.msg('No torpedoes left', 'warn'); this.emit({ t: 'denied' }); return; }
-    if (s.tubes <= 0) { this.msg('Tubes reloading', 'warn'); this.emit({ t: 'denied' }); return; }
+    if (s.y > FIRE_MAX) { this.msg(N_('Too deep to fire - come up to {n} m'), 'warn', { n: FIRE_MAX }); this.emit({ t: 'denied' }); return; }
+    if (s.torps <= 0) { this.msg(N_('No torpedoes left'), 'warn'); this.emit({ t: 'denied' }); return; }
+    if (s.tubes <= 0) { this.msg(N_('Tubes reloading'), 'warn'); this.emit({ t: 'denied' }); return; }
     s.torps--;
     s.tubes--;
     this.stats.torpsFired++;
@@ -518,9 +521,9 @@ export class World {
 
   fireGun() {
     const s = this.sub;
-    if (s.y > 2.5) { if (!this.gunMsgT || this.time - this.gunMsgT > 3) { this.msg('Deck gun: surface first', 'warn'); this.gunMsgT = this.time; } return; }
+    if (s.y > 2.5) { if (!this.gunMsgT || this.time - this.gunMsgT > 3) { this.msg(N_('Deck gun: surface first'), 'warn'); this.gunMsgT = this.time; } return; }
     if (s.gunCd > 0 || s.flipping > 0) return;
-    if (s.gunAmmo <= 0) { this.msg('Out of gun ammunition', 'warn'); s.gunCd = 1; return; }
+    if (s.gunAmmo <= 0) { this.msg(N_('Out of gun ammunition'), 'warn'); s.gunCd = 1; return; }
     s.gunAmmo--;
     s.gunCd = 0.55;
     // aim at the nearest target ahead (planes preferred when close)
@@ -615,7 +618,7 @@ export class World {
         a.pattern = 0;
         if (before < 1) {
           this.emit({ t: 'alarm', x: sh.x });
-          if (!this.alarmMsgT || this.time - this.alarmMsgT > 8) { this.msg(sh.c.name + ' has detected you!', 'danger'); this.alarmMsgT = this.time; }
+          if (!this.alarmMsgT || this.time - this.alarmMsgT > 8) { this.msg(N_('{name} has detected you!'), 'danger', { name: sh.c.name }); this.alarmMsgT = this.time; }
           if (sh.convoy) sh.convoy.alarm = Math.max(sh.convoy.alarm, 1);
           // call the others
           for (const o of this.ships) {
@@ -648,7 +651,7 @@ export class World {
           if ((sh.dir > 0 && sh.x > this.W + 260) || (sh.dir < 0 && sh.x < -260)) {
             sh.state = 'escaped';
             this.stats.lost += sh.c.tons;
-            this.msg(sh.c.name + ' escaped (' + sh.c.tons.toLocaleString('en') + ' t)', 'warn');
+            this.msg(N_('{name} escaped ({tons} t)'), 'warn', { name: sh.c.name, tons: sh.c.tons });
           }
         }
         if (sh.damaged) sh.fire = Math.min(1, sh.fire + dt * 0.3);
@@ -659,7 +662,7 @@ export class World {
             const ram = sh.c.rams && s.y < 6;
             this.emit({ t: 'collide', x: s.x, y: s.y });
             this.damageSub(ram ? 55 : 18, ram ? 'rammed' : 'collision');
-            if (ram) this.msg('Rammed!', 'danger');
+            if (ram) this.msg(N_('Rammed!'), 'danger');
             s.vy = 18;
           }
         }
@@ -845,7 +848,7 @@ export class World {
       this.charges.push({ id: nextId++, kind: 'hh', x: sh.x + sh.dir * sh.c.len * 0.3, y: -sh.c.height * 0.4, vx: (tx - sh.x) / t, vy: -95 + this.rand.range(-10, 10), air: true, r: 20, dmg: 40, contact: true, spin: this.rand() * 6 });
     }
     this.emit({ t: 'hedgehog', x: sh.x });
-    this.msg('Hedgehog salvo!', 'danger');
+    this.msg(N_('Hedgehog salvo!'), 'danger');
   }
 
   stepPlanes(dt) {
@@ -872,7 +875,7 @@ export class World {
           p.mode = 'attack';
           p.target = { x: s.x, y: s.y };
           this.emit({ t: 'planeAlarm' });
-          this.msg('Aircraft attacking!', 'danger');
+          this.msg(N_('Aircraft attacking!'), 'danger');
           for (const sh of this.ships) if (sh.escort && sh.state === 'sail' && Math.abs(sh.x - s.x) < 2200) this.raiseAwareness(sh, 0.8, s.x, s.y, 80);
         }
       }
@@ -925,7 +928,7 @@ export class World {
           t.alive = false;
           if (t.dud) {
             this.emit({ t: 'dud', x: t.x, y: t.y });
-            this.msg('Dud! The torpedo failed to explode', 'warn');
+            this.msg(N_('Dud! The torpedo failed to explode'), 'warn');
             if (sh.escort) this.raiseAwareness(sh, 0.6, this.sub.x, this.sub.y, 120);
           } else this.torpedoHit(sh, t);
           break;
@@ -958,7 +961,7 @@ export class World {
     else {
       sh.damaged = 1;
       sh.fire = 0.6;
-      this.msg(sh.c.name + ' hit! Still afloat', 'good');
+      this.msg(N_('{name} hit! Still afloat'), 'good', { name: sh.c.name });
     }
   }
 
@@ -978,7 +981,7 @@ export class World {
       pts = this.addScore(sh.c.tons);
     }
     this.emit({ t: 'sunk', x: sh.x, ship: sh.id, cls: sh.cls, burns: !!sh.c.burns, len: sh.c.len });
-    this.msg(sh.c.name + ' sunk! ' + (sh.escort ? '' : sh.c.tons.toLocaleString('en') + ' t ') + '+' + pts.toLocaleString('en'), 'good');
+    this.msg(sh.escort ? N_('{name} sunk! +{p}') : N_('{name} sunk! {tons} t +{p}'), 'good', { name: sh.c.name, tons: sh.c.tons, p: pts });
     if (sh.c.burns) this.emit({ t: 'explode', x: sh.x, y: -10, r: 90, kind: 'tanker' });
   }
 
@@ -1067,7 +1070,7 @@ export class World {
               p.state = 'down';
               this.stats.planes++;
               const pts = this.addScore(p.c.points);
-              this.msg(p.c.name + ' shot down! +' + pts, 'good');
+              this.msg(N_('{name} shot down! +{p}'), 'good', { name: p.c.name, p: pts });
               this.emit({ t: 'planeDown', x: p.x, y: p.y });
             }
           }
@@ -1131,7 +1134,7 @@ export class World {
           s.divers++;
           const p = this.addScore(250);
           this.emit({ t: 'diver', x: d.x, y: d.y });
-          this.msg('Diver rescued +' + p + (s.divers === 6 ? ' - boat is full, surface!' : ''), 'good');
+          this.msg(s.divers === 6 ? N_('Diver rescued +{p} - boat is full, surface!') : N_('Diver rescued +{p}'), 'good', { p });
         }
       }
     }
@@ -1159,7 +1162,7 @@ export class World {
       this.stateT = 0;
       this.emit({ t: 'subLost', x: s.x, y: s.y, cause });
       this.emit({ t: 'explode', x: s.x, y: s.y, r: 80, kind: 'sub' });
-      this.msg({ depth: 'Crushed by the deep', rammed: 'Rammed and sunk', mine: 'Struck a mine', seabed: 'Wrecked on the seabed' }[cause] || 'Boat lost!', 'danger');
+      this.msg({ depth: N_('Crushed by the deep'), rammed: N_('Rammed and sunk'), mine: N_('Struck a mine'), seabed: N_('Wrecked on the seabed') }[cause] || N_('Boat lost!'), 'danger');
     }
   }
 
@@ -1178,7 +1181,7 @@ export class World {
     this.charges = this.charges.filter((c) => c.air);
     this.state = 'play';
     this.stateT = 0;
-    this.msg('New boat on station', 'info');
+    this.msg(N_('New boat on station'), 'info');
   }
 
   checkLevel() {
@@ -1192,7 +1195,7 @@ export class World {
       this.stateT = 0;
       this.computeBonus();
       this.emit({ t: 'complete' });
-      this.msg('Patrol quota met! Return to base', 'title');
+      this.msg(N_('Patrol quota met! Return to base'), 'title');
       return;
     }
     if (this.waveIndex >= this.lv.waves.length) {
@@ -1203,7 +1206,7 @@ export class World {
         this.stateT = 0;
         this.lives--;
         this.emit({ t: 'failed' });
-        this.msg('The convoy got away. Quota not met', 'danger');
+        this.msg(N_('The convoy got away. Quota not met'), 'danger');
       }
     }
   }

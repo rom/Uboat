@@ -1,17 +1,19 @@
 // Player settings, kept in localStorage.
 
+import { t, N_ } from './i18n.js';
+
 export const ACTIONS = [
-  { id: 'left', name: 'Ahead / turn west' },
-  { id: 'right', name: 'Ahead / turn east' },
-  { id: 'up', name: 'Rise' },
-  { id: 'down', name: 'Dive' },
-  { id: 'fire', name: 'Fire torpedo' },
-  { id: 'scope', name: 'Periscope up / down' },
-  { id: 'gun', name: 'Deck gun (surfaced)' },
-  { id: 'decoy', name: 'Release decoy' },
-  { id: 'silent', name: 'Silent running' },
-  { id: 'pause', name: 'Pause / menu' },
-  { id: 'mute', name: 'Sound on / off' },
+  { id: 'left', name: N_('Ahead / turn west') },
+  { id: 'right', name: N_('Ahead / turn east') },
+  { id: 'up', name: N_('Rise') },
+  { id: 'down', name: N_('Dive') },
+  { id: 'fire', name: N_('Fire torpedo') },
+  { id: 'scope', name: N_('Periscope up / down') },
+  { id: 'gun', name: N_('Deck gun (surfaced)') },
+  { id: 'decoy', name: N_('Release decoy') },
+  { id: 'silent', name: N_('Silent running') },
+  { id: 'pause', name: N_('Pause / menu') },
+  { id: 'mute', name: N_('Sound on / off') },
 ];
 
 export const DEFAULT_KEYS = {
@@ -31,6 +33,7 @@ export const DEFAULT_KEYS = {
 export const DEFAULTS = {
   version: 2,
   name: '',
+  lang: '', // '' = follow the browser, en, sv
   difficulty: '',
   keys: DEFAULT_KEYS,
   volume: 0.8,
@@ -69,7 +72,7 @@ export function saveSettings(s) {
 
 export function keyLabel(code) {
   if (!code) return '—';
-  const map = { Space: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', AltLeft: 'L Alt', AltRight: 'R Alt', Enter: 'Enter', Tab: 'Tab', Backspace: '⌫' };
+  const map = { Space: t('Space'), ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', ControlLeft: t('L Ctrl'), ControlRight: t('R Ctrl'), ShiftLeft: t('L Shift'), ShiftRight: t('R Shift'), AltLeft: t('L Alt'), AltRight: t('R Alt'), Enter: 'Enter', Tab: 'Tab', Backspace: '⌫' };
   if (map[code]) return map[code];
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);

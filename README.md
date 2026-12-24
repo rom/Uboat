@@ -22,6 +22,8 @@ deep when the escorts, aircraft and depth charges come for you.
   synthesised sound and music. No image or sound files.
 * **Every screen**: phones (touch controls), tablets, desktops and 4K TVs,
   keyboard and gamepad.
+* **English and Swedish**: follows the browser, or pick a flag in the top
+  right corner.
 * **Settings**: remap every key, colour palettes (including colour-blind
   and high-contrast), boat and HUD colours, graphics quality, HUD size,
   CRT effect, aiming aids, sound and music.
